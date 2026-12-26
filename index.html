@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>히라가나 레이싱</title>
+<meta name="description" content="히라가나를 외우는 3차선 레이싱 게임. 위에 나온 발음이나 글자에 맞는 차선으로 붉은 도리이를 통과하면 빨라지고, 틀리면 느려진다. 후지산과 벚꽃 길을 배경으로 촉음, 발음, 장음 코스와 초급 단어 모드가 있고, 학번을 넣고 동물 캐릭터를 골라 라이벌 셋과 겨루는 일본어 글자 학습 게임, hiragana racing quiz game.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Zen+Maru+Gothic:wght@700;900&display=swap">
+<style>
+:root{color-scheme:light;--ink:#17233f;--red:#e23d28;--paper:#fffdf7;--sky:#1c93bd;--yel:#ffd02e;--line:#d9d6cc}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--sky);color:var(--ink);font:16px/1.4 Jua,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;border:0;cursor:pointer;min-height:44px;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+.k{font-family:"Zen Maru Gothic","Hiragino Maru Gothic ProN","Yu Gothic",sans-serif;font-weight:900}
+[hidden]{display:none!important}
+#app{position:fixed;overflow:hidden;background:var(--sky);transform-origin:0 0}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<div id="app"><canvas id="cv" aria-label="레이싱 화면"></canvas>
+
+<style>
+#menu{position:absolute;inset:0;pointer-events:none;--r:104px}
+#menu>*{pointer-events:auto}
+h1{position:absolute;top:60px;left:0;right:0;margin:0;text-align:center;font-weight:400;font-size:38px;line-height:1.05;color:#fff;text-shadow:0 3px 0 #17233f;pointer-events:none!important}
+#tune{position:absolute;left:14px;top:20px;margin:0;color:#fff;font-size:17px;text-shadow:0 2px 0 #17233f}
+.go{display:block;width:100%;background:var(--red);color:#fff;border-radius:16px;font-size:22px;min-height:54px;margin-top:10px;box-shadow:0 4px 0 #9d2414}
+.go:active{transform:translateY(3px);box-shadow:0 1px 0 #9d2414}
+#start{position:absolute;left:14px;width:calc(100% - var(--r) - 28px);bottom:62px;font-size:26px;min-height:60px}
+#rail{position:absolute;right:0;top:112px;bottom:44px;width:var(--r);display:flex;flex-direction:column;background:var(--ink);border-radius:20px 0 0 0;overflow:hidden;z-index:2}
+#rail button{flex:1;background:none;color:#fff;padding:2px 6px;border-top:1px solid #ffffff2b;font-size:18px;line-height:1.2;transition:background .15s}
+#rail button:first-child{border:0}
+#rail small{display:block;font-size:13px;color:#bcd0ea}
+#rail button[aria-expanded=true]{background:var(--paper);color:var(--ink)}#rail button[aria-expanded=true] small{color:var(--red)}
+#rail button:focus-visible{outline-offset:-4px}
+#drawer{position:absolute;right:var(--r);top:112px;bottom:44px;width:min(480px,calc(100% - var(--r) - 8px));background:var(--paper);border-radius:20px 0 0 20px;padding:14px 12px;overflow-y:auto;visibility:hidden;clip-path:inset(0 0 0 100%);transition:clip-path .26s cubic-bezier(.2,.8,.2,1),visibility 0s .26s}
+#drawer.open{visibility:visible;clip-path:inset(0);transition:clip-path .3s cubic-bezier(.2,.8,.2,1)}
+/* 속도는 아래로 달리는 화면이 보이게 얇게 펼친다 */
+#drawer.slim{bottom:auto;padding:10px}.slim #speed{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.slim #speed button{font-size:16px}
+@keyframes fan{from{transform:translateX(120%) rotate(9deg);opacity:0}70%{transform:translateX(-5%) rotate(-1deg);opacity:1}}
+#drawer.fan button{animation:fan .34s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(var(--n,0)*28ms)}
+.seg{display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
+.seg button{background:#eeebe1;border-radius:14px;padding:6px 4px;line-height:1.2;min-height:56px;font-size:18px}
+#courses{grid-template-columns:repeat(2,minmax(0,1fr))}#courses button{min-height:50px}
+.seg small{display:block;font-size:13px;opacity:.75}
+.seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+.seg button:disabled{opacity:.4;cursor:default}
+#letters{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px 2px}
+#letters.y{grid-template-columns:repeat(3,minmax(0,1fr))}#letters.w{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 2px}
+#letters button{background:none;padding:2px 0;font-size:14px;line-height:1.2;border-radius:8px}
+#letters button:active{background:var(--yel)}
+#letters .k{display:block;font-size:26px}#letters.w .k{font-size:22px;line-height:26px}#letters.w .s{font-size:17px}
+#foot{position:absolute;left:0;right:0;bottom:0;height:44px;background:var(--paper);display:flex;align-items:center;padding:0 6px 0 16px;font-size:14px;z-index:3}
+#foot small{font-size:14px;margin-right:auto}
+#foot button{background:none;width:44px;padding:10px}
+.wide #menu{--r:150px}.wide #rail button{font-size:21px}.wide #rail small{font-size:15px}.wide h1{font-size:52px;right:var(--r)}
+.wide #start{left:calc((100% - var(--r))/2 - 200px);width:400px}
+.wide #letters.w{grid-template-columns:repeat(3,minmax(0,1fr))}.wide #letters.y{grid-template-columns:repeat(6,minmax(0,1fr))}
+.land h1{top:48px;font-size:32px;right:var(--r)}.land #rail,.land #drawer{top:60px}.land #menu{--r:132px}
+.land #rail button{min-height:40px;font-size:16px;display:flex;align-items:center;justify-content:space-between;padding:0 12px}.land #rail small{display:inline}
+.land #courses{grid-template-columns:repeat(4,minmax(0,1fr))}.land #start{bottom:56px;min-height:50px;width:260px;left:calc((100% - var(--r))/2 - 130px)}
+.land #letters{grid-template-columns:repeat(8,minmax(0,1fr))}.land #letters.w{grid-template-columns:repeat(4,minmax(0,1fr))}.land #letters.y{grid-template-columns:repeat(6,minmax(0,1fr))}
+</style>
+<main id="menu"><h1>히라가나 레이싱</h1><p id="tune"></p>
+<button class="go" id="start">출발</button>
+<div id="drawer">
+<div class="seg" id="courses" role="group" aria-label="코스"></div>
+<div class="seg" id="kind" role="group" aria-label="글자 또는 단어"></div>
+<div class="seg" id="mode" role="group" aria-label="문제 방식"></div>
+<div class="seg" id="speed" role="group" aria-label="속도"></div>
+<div id="letters" aria-label="이 코스의 글자나 단어, 누르면 발음"></div>
+</div>
+<nav id="rail" aria-label="메뉴"></nav>
+<footer id="foot"><small>created by sioyaki</small><button id="mail" aria-label="문의하기"><svg viewBox="0 0 24 24"><path d="M3 6h18v12H3zM3 7l9 7 9-7"/></svg></button></footer></main>
+
+<style>
+#hud{position:absolute;inset:0;pointer-events:none}
+#bar{position:absolute;top:10px;right:10px;display:flex;gap:5px}
+#bar button{width:44px;height:44px;border-radius:14px;background:var(--ink);color:#fff;padding:10px}
+#app:not(.play) #pause{display:none}
+#toast{position:absolute;left:50%;bottom:64px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:14px;padding:10px 16px;width:max-content;max-width:86%;text-align:center;font-size:15px;pointer-events:none}
+.land #track{right:auto;width:28%;top:60px}.land #ask{top:8px}.land #ask b{font-size:40px}.land #ask.l b{font-size:30px}.land #say{top:62%;font-size:28px}.land #say.big{top:30%;font-size:90px}
+svg{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+#rank{position:absolute;left:14px;top:8px;color:#fff;font-size:20px;text-shadow:0 2px 0 #17233f;line-height:1}
+#rank b{font-size:42px;font-weight:400}
+#track{position:absolute;left:14px;right:14px;top:64px;height:8px;border-radius:4px;background:#17233f}
+#track i{position:absolute;top:-3px;width:14px;height:14px;margin-left:-7px;border-radius:50%;border:2px solid #17233f}
+#track i:last-child{width:20px;height:20px;top:-6px;margin-left:-10px}
+#ask{position:absolute;top:84px;left:50%;transform:translateX(-50%);background:var(--paper);border:4px solid var(--ink);border-radius:20px;padding:2px 24px 4px;text-align:center;min-width:128px;white-space:nowrap}
+#ask b{font-size:52px;line-height:1.1;font-weight:400}#ask b.k{font-weight:900}#ask span{font-size:20px;margin-left:8px}
+#ask.w{padding-inline:16px}#ask.w b{font-size:42px}#ask.l b{font-size:34px}
+#say{position:absolute;left:0;right:0;top:56%;text-align:center;color:#fff;font-size:34px;text-shadow:0 3px 0 #17233f,0 0 6px #17233f}
+#say.big{font-size:110px;top:38%}
+#cb{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:var(--paper);border-radius:12px;padding:4px 14px;font-size:18px;white-space:nowrap}#cb:empty{display:none}#cb.t{background:var(--yel);font-size:24px}
+</style>
+<div id="hud" hidden>
+<div id="rank"></div>
+<div id="track"></div><div id="ask"></div><div id="say" aria-live="polite"></div><div id="cb"></div>
+</div>
+
+<style>
+#toast{z-index:9}.ov{z-index:5;position:absolute;inset:0;display:grid;place-items:center;padding:16px;background:#17233fa6}
+.box{background:var(--paper);width:100%;overflow-y:auto;border-radius:24px;max-width:420px;max-height:100%;padding:22px 20px;text-align:center}
+.box h2{margin:0;font-weight:400;font-size:44px;line-height:1.1}
+.box p{margin:6px 0 12px;white-space:pre-line}
+.alt{width:100%;background:#eeebe1;border-radius:14px;margin-top:10px}
+#miss{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:8px;margin:0 0 6px}
+#miss div{background:#fde3dd;border-radius:14px;padding:4px;font-size:15px}
+#miss.w{grid-template-columns:repeat(3,minmax(0,1fr))}#miss .k{display:block;font-size:36px;line-height:1.2}
+#miss.w .k{font-size:22px;line-height:28px}#miss.w .s{font-size:15px}
+</style>
+<div id="bar">
+<button id="bgm" aria-label="배경음악 켜고 끄기"></button>
+<button id="mute" aria-label="효과음과 발음 켜고 끄기"></button>
+<button id="full" aria-label="전체화면"></button>
+<button id="ori" aria-label="가로 세로 바꾸기"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="9" height="14" rx="2"/><path d="M8 21h11a2 2 0 0 0 2-2v-5a2 2 0 0 0-2-2h-3M16 4q4 0 4 4M18 6.5L20 8.5l2-2"/></svg></button>
+<button id="pause" aria-label="일시정지"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div>
+<div class="ov" id="pz" hidden><div class="box"><h2>일시정지</h2><button class="go" id="resume">계속 달리기</button><button class="alt" id="quit">코스 고르기</button></div></div>
+<div class="ov" id="res" hidden><div class="box"><h2 id="rt"></h2><p id="rs"></p><div id="miss"></div><button class="go" id="again">다시 달리기</button><button class="alt" id="drill">틀린 것만 달리기</button><button class="alt" id="home">코스 고르기</button></div></div>
+
+<style>
+#who{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:14px 0 0}
+#who button{background:#eeebe1;border-radius:14px;padding:4px 2px 8px;line-height:1.25;font-size:17px}
+#who small{display:block;font-size:13px}
+#who canvas{display:block;width:100%;aspect-ratio:1}
+#who button[aria-pressed=true]{background:var(--ink);color:#fff}
+#en .box{padding:18px}#tip{font-size:15px;margin:10px 0 0}#en h2{font-size:32px}
+#en label{display:block;text-align:left;margin:10px 0 4px}
+#sid{width:100%;min-height:52px;border:3px solid var(--ink);border-radius:14px;background:#fff;color:var(--ink);font:24px Jua,sans-serif;text-align:center;padding:4px 10px}
+#sid:focus{outline:3px solid var(--sky)}#sid[aria-invalid=true]{border-color:var(--red)}
+#serr{color:var(--red);font-size:15px;margin:4px 0 0;text-align:left}
+.land #en .box{max-width:600px;padding:12px 18px}.land #en h2{display:none}.land #en label{margin-top:0}.land #tip{white-space:normal;font-size:14px;margin-top:6px}.land #who{margin-top:8px}.land #who canvas{width:64px;margin:auto}
+</style>
+<div class="ov" id="en" hidden><form class="box" id="enf" novalidate><h2>출발 준비</h2>
+<label for="sid">학번</label><input id="sid" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="예: 30215" aria-describedby="serr"><p id="serr" role="alert" hidden>학번을 입력해 주세요.</p>
+<div id="who" role="group" aria-label="캐릭터"></div>
+<p id="tip">정답 차선을 누르면 바로 돌진해요.
+이미 그 차선이면 한 번 더 누르세요.</p>
+<button class="go" id="ens">출발</button><button class="alt" type="button" id="enx">닫기</button></form></div>
+<div class="ov" id="ct" hidden><div class="box"><h2>문의하기</h2><p id="addr" style="user-select:text;-webkit-user-select:text;font-size:18px;overflow-wrap:anywhere">bizmail3333@gmail.com</p><button class="go" id="copy">주소 복사</button><a class="alt" id="mailto" href="mailto:bizmail3333@gmail.com?subject=%ED%9E%88%EB%9D%BC%EA%B0%80%EB%82%98%20%EB%A0%88%EC%9D%B4%EC%8B%B1%20%EB%AC%B8%EC%9D%98" style="display:grid;place-items:center;min-height:44px;color:inherit;text-decoration:none">메일 앱으로 쓰기</a><button class="alt" id="ctx">닫기</button></div></div>
+<div id="toast" role="status" hidden></div>
+</div>
+<script>
+{
+const $=i=>document.getElementById(i),KF='"Zen Maru Gothic","Hiragino Maru Gothic ProN","Yu Gothic",sans-serif',HF='Jua,"Apple SD Gothic Neo",sans-serif';
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+// 글자 데이터: [히라가나, 한글, 로마자]
+const R=(k,h,r)=>[...k].map((c,i)=>({k:c,h:h.split(' ')[i],r:r.split(' ')[i]}));
+const A=R('あいうえお','아 이 우 에 오','a i u e o'),KA=R('かきくけこ','카 키 쿠 케 코','ka ki ku ke ko'),SA=R('さしすせそ','사 시 스 세 소','sa shi su se so'),TA=R('たちつてと','타 치 츠 테 토','ta chi tsu te to'),NA=R('なにぬねの','나 니 누 네 노','na ni nu ne no'),HA=R('はひふへほ','하 히 후 헤 호','ha hi fu he ho'),MA=R('まみむめも','마 미 무 메 모','ma mi mu me mo'),YA=R('やゆよ','야 유 요','ya yu yo'),RA=R('らりるれろ','라 리 루 레 로','ra ri ru re ro'),WA=R('わをん','와 오 응','wa wo n');
+const DK=R('がぎぐげござじずぜぞだぢづでどばびぶべぼぱぴぷぺぽ','가 기 구 게 고 자 지 즈 제 조 다 지 즈 데 도 바 비 부 베 보 파 피 푸 페 포','ga gi gu ge go za ji zu ze zo da ji zu de do ba bi bu be bo pa pi pu pe po');
+const YO='き:캬 큐 쿄:ky,し:샤 슈 쇼:sh,ち:차 추 초:ch,に:냐 뉴 뇨:ny,ひ:햐 휴 효:hy,み:먀 뮤 묘:my,り:랴 류 료:ry,ぎ:갸 규 교:gy,じ:자 주 조:j,び:뱌 뷰 뵤:by,ぴ:퍄 퓨 표:py'.split(',').flatMap(t=>{const[a,h,c]=t.split(':');return[...'ゃゅょ'].map((y,i)=>({k:a+y,h:h.split(' ')[i],r:c+'auo'[i]}))});
+const BASE=[...A,...KA,...SA,...TA,...NA,...HA,...MA,...YA,...RA,...WA];
+const C=[['あ·か행',[...A,...KA],0],['さ·た행',[...SA,...TA],1],['な·は행',[...NA,...HA],2],['ま·や행',[...MA,...YA],0],['ら·わ행',[...RA,...WA],1],['46자',BASE,2],['탁음',DK,3],['총정리',[...BASE,...DK,...YO],3],['요음',YO,0],['촉음',[],1,1],['발음',[],2,1],['장음',[],3,1]];
+// 단어: 그 코스의 글자를 하나 이상 담고, 나머지는 앞 코스에서 배운 글자만 쓴다. 읽기는 글자표에서 만든다.
+const RD=Object.fromEntries([...BASE,...DK,...YO].map(l=>[l.k,l.h]));
+const tail=(a,n)=>a.slice(0,-1)+String.fromCharCode(a.charCodeAt(a.length-1)+n);
+const VO=Object.fromEntries([...BASE,...DK,...YO].map(l=>[l.k,l.r.slice(-1)]));
+// long=true이면 장음을 '-'로 적는다 (せんせい → 센세-)
+const read=(k,long)=>{let p='';return k.match(/.[ゃゅょ]?/g).reduce((a,c)=>{
+  if(c==='ん'&&a){p='';return tail(a,4)}if(c==='っ'){p='';return tail(a,19)}
+  if(long&&'あいうえお'.includes(c)&&p&&(VO[c]===p||c==='う'&&p==='o'||c==='い'&&p==='e')){p='';return a+'-'}
+  p=VO[c];return a+RD[c]},'')};
+const WD=(t,long)=>t.split(',').map(p=>{const[k,m,o]=p.trim().split(':');return{k,h:o||read(k,long),r:m,w:1,o}});
+const isW=()=>S.w||C[S.c][3];
+const W5=[
+WD('こえ:목소리,あい:사랑,いえ:집,うえ:위,えき:역,かお:얼굴,あか:빨강,あお:파랑,いか:오징어,かき:감,いけ:연못,あき:가을,ここ:여기,かい:조개,きく:듣다,いく:가다,かう:사다,あう:만나다,あかい:빨갛다,あおい:파랗다,おおきい:크다'),
+WD('すし:초밥,いす:의자,くつ:신발,かさ:우산,あさ:아침,あし:발,くち:입,した:아래,そと:밖,うた:노래,おと:소리,しお:소금,たこ:문어,いち:일(1),ちち:아버지,とけい:시계,つくえ:책상,すいか:수박,おかし:과자,さとう:설탕,あした:내일,たかい:높다,おいしい:맛있다,ちかてつ:지하철'),
+WD('はな:꽃,ねこ:고양이,いぬ:개,さかな:생선,にく:고기,かに:게,ひと:사람,はは:어머니,あに:형·오빠,あね:누나·언니,なに:무엇,くに:나라,ほし:별,なつ:여름,ふね:배(탈것),ふく:옷,はこ:상자,はし:젓가락,はい:네,おなか:배(몸),おかね:돈,きのう:어제,さいふ:지갑,ひこうき:비행기'),
+WD('やま:산,うみ:바다,ゆき:눈,あめ:비,くも:구름,ふゆ:겨울,みみ:귀,もも:복숭아,ゆめ:꿈,へや:방,みせ:가게,みち:길,むし:벌레,うま:말,かみ:종이,いま:지금,よこ:옆,のむ:마시다,よむ:읽다,やすい:싸다,やさい:채소,あたま:머리,なまえ:이름,やすみ:휴일'),
+WD('わたし:나,そら:하늘,とり:새,はる:봄,よる:밤,ひる:낮,かわ:강,にわ:마당,わに:악어,さる:원숭이,りす:다람쥐,さら:접시,いろ:색,しろ:흰색,くろ:검정,ほん:책,みる:보다,ねる:자다,さくら:벚꽃,くるま:자동차,くすり:약,みかん:귤,にほん:일본,みんな:모두,わらう:웃다,かわいい:귀엽다,せんせい:선생님')];
+const WK=WD('みず:물,かぜ:바람,かぎ:열쇠,かばん:가방,たまご:달걀,ごはん:밥,ぶどう:포도,りんご:사과,でんわ:전화,まど:창문,うで:팔,ひざ:무릎,かぞく:가족,ともだち:친구,ぼうし:모자,ごご:오후,ごぜん:오전,げんき:기운,えんぴつ:연필,さんぽ:산책,てがみ:편지,はなび:불꽃놀이,うさぎ:토끼,ぞう:코끼리');
+const WY=WD('おちゃ:차,いしゃ:의사,きょう:오늘,ひゃく:백(100),しゅみ:취미,かしゅ:가수,じしょ:사전,でんしゃ:전철,かいしゃ:회사,しゃしん:사진,おもちゃ:장난감,やきゅう:야구,きゅうり:오이,きんぎょ:금붕어,きょねん:작년,りょこう:여행,りょうり:요리,しょうゆ:간장,じょうず:잘함,じてんしゃ:자전거,あかちゃん:아기,じゃがいも:감자,びょういん:병원,としょかん:도서관,きょうしつ:교실,しゅくだい:숙제,べんきょう:공부,じゅぎょう:수업,にんぎょう:인형,とうきょう:도쿄,ちゅうごく:중국,ぎゅうにゅう:우유');
+const WT=WD('がっこう:학교,いっさい:한 살,きって:우표,いっぱい:가득,ざっし:잡지,きっぷ:표,にっき:일기,がっき:악기,こっち:이쪽,もっと:더,ずっと:계속,さっき:아까,しっぽ:꼬리,はっぱ:잎,らっぱ:나팔,まって:기다려,みっつ:세 개,よっつ:네 개,やっつ:여덟 개,ちょっと:조금,いっしょ:함께,けっこん:결혼,せっけん:비누,ゆっくり:천천히');
+const WN=WD('さんぽ:산책,こんにちは:안녕(낮):콘니치와,かんこく:한국,ほんや:서점,でんわ:전화,おでん:어묵탕,さん:삼(3),よん:사(4),ごはん:밥,みかん:귤,にほん:일본,みんな:모두,りんご:사과,かばん:가방,でんき:전기,てんき:날씨,えんぴつ:연필,しんぶん:신문,おんがく:음악,おんせん:온천,べんとう:도시락,うんどう:운동,せんたく:빨래,はんぶん:절반,こんばんは:안녕(밤):콘반와');
+const WL=WD('おかあさん:어머니,おにいさん:형·오빠,すうがく:수학,おねえさん:누나·언니,へえ:아하(감탄),せんせい:선생님,おおさか:오사카,おおきい:크다,こうこう:고등학교,そうですね:그렇네요,おとうさん:아버지,おじいさん:할아버지,おばあさん:할머니,いもうと:여동생,おとうと:남동생,がくせい:학생,くうき:공기,えいが:영화,えいご:영어,とけい:시계,ぼうし:모자,こおり:얼음,とおい:멀다,きれい:예쁘다,ひこうき:비행기,おはよう:안녕(아침),ありがとう:고마워',true);
+const WORDS=[...W5,W5.flat(),WK,[...new Map([...W5.flat(),...WK,...WY,...WT,...WN,...WL].map(p=>[p.k,{...p,h:p.o||read(p.k,true)}])).values()],WY,WT,WN,WL];
+const poolOf=()=>isW()?WORDS[S.c]:C[S.c][1];
+const LOOK=['めぬあお','ねれわ','さきちら','はほまけ','るろそ','いりこ','つしく','たなに','くへし','まもほ','とて','うらつ','ふゆ','ぬねめ','せサや','すむ','ばぼぱぽ','がぎ','ざじ','ばぱ','びぴ','ぶぷ','べぺ','ぼぽ','だで','ぢづ','ずぜ'];
+const P=[{a:'#1c93bd',b:'#ffdbe4',g:'#7dbb5b',G:'#72b050',m:'#5a83b5',h:'#4f9a6d',t:'#f7a3bd',T:'#e97fa2'},{a:'#e0492f',b:'#ffcf85',g:'#a5a04a',G:'#989340',m:'#8c4a6b',h:'#77613f',t:'#ea7a2c',T:'#c9551c'},{a:'#0f86b3',b:'#c8f0ea',g:'#52ad6e',G:'#48a063',m:'#477fae',h:'#2f8a72',t:'#2f9257',T:'#1f7446'},{a:'#1b2358',b:'#a56b9d',g:'#2f5f6b',G:'#2a5661',m:'#4a4585',h:'#28465f',t:'#c97fae',T:'#a35f92'}];
+let S={c:0,m:0,w:0,bgm:true,v:1,mute:false,sid:'',ch:0,u:{}};
+try{Object.assign(S,JSON.parse(localStorage.getItem('hira-race')||'{}'))}catch(e){}
+if(!C[S.c])S.c=0;
+// 기록은 학번마다 따로. 학번이 생기기 전 기록은 처음 입력한 학번으로 옮긴다.
+const rec=()=>{const k='s'+S.sid;if(!S.u[k]){S.u[k]={best:S.best||{},bad:S.bad||{}};delete S.best;delete S.bad}return S.u[k]};
+const save=()=>{try{localStorage.setItem('hira-race',JSON.stringify(S))}catch(e){}};
+const V=[15,21,28],GAP=75,N=15,ZP=5;
+const shuf=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+
+// 소리
+let ac;
+const wake=()=>{try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}};
+const beep=(f,t=0,d=.12,type='triangle',v=.16)=>{if(S.mute||!ac)return;const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime+t;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.001,n+d);o.connect(g).connect(ac.destination);o.start(n);o.stop(n+d)};
+const speak=k=>{if(S.mute||!window.speechSynthesis)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(k.length>1?k:String.fromCharCode(k.charCodeAt(0)+96));u.lang='ja-JP';u.rate=.9;speechSynthesis.speak(u)}catch(e){}};
+
+// 배경음악: 직접 지은 여덟 마디 곡. 1-7 가운데 음, 8 9 x y z 높은 음, k l m 낮은 음, - 이어짐, . 쉼
+const T=[
+['등굣길',62,116,'piano','a','15634145','5-8-7-5- 2-57-5-- 3-6-8-76 5-3-7--- 6-4-6-89 8-5-3--- 4-6-5-42 5---7---'],
+['첫 교시',60,100,'organ','p','14156451','3-5-3-1- 4-6-8--- 5-3-1-35 2---5--- 3-1-l-13 4-6-5-4- 2-4-7-5- 1-------'],
+['점심시간',65,126,'bell','b','16251645','5.55.3.5 8.86.3.1 2.24.6.4 5-7-9--- x.x8.5.3 6.68.6.3 4.46.8.6 7-5-2---'],
+['운동회',58,138,'brass','b','11451651','1-3-5-35 8-5-3-5- 6-4-6-8- 7-9-5--- 1-3-5-35 8-6-3-6- 7-5-2-57 8---8---'],
+['노을 진 하굣길',60,84,'flute','a','45362511','6---8-6- 5---2--- 7---5-7- 8---6--- 4-6-8-9- 7---5--- 3-5-8--- 5-------'],
+['방과 후 동아리',57,132,'brass','b','64156455','6-3-6-8- 8-6-4-6- 5-8-x-8- 9---7--- x-8-6-8- y-x-8-6- 7-9-5-7- 9-------'],
+['비 오는 복도',58,88,'piano','a','63412633','3---6-8- 7---3--- 8---6-4- 5---3--- 6---4-2- 3---l--- 3-5-7-9- 7-------'],
+['졸업식',61,78,'piano','p','15654125','5---3-5- 7---5--- 8---7-6- 5---2--- 6---8-x- 9-8-5--- 4---6-9- 7-------'],
+['음악실 왈츠',63,150,'bell','w','11412515','3-5-8- 7-5-3- 6-8-6- 5---3- 4-6-9- 7-5-2- 3-5-8- 7-----'],
+['체육 시간',60,144,'organ','b','14511451','5.5.8.5. 6.6.8... 7.7.9.7. 8.5.3... x.8.5.8. y.x.8.6. 7.5.7.9. 8.8.8...'],
+['여름 축제',62,112,'koto','t','16156151','6-5-3-56 8-6-5--- 3-5-6-53 2---5--- 8-8-6-8- 9-8-6-5- 3-5-2-3- 1-------'],
+['옥상의 바람',59,82,'flute','p','43214325','8------- 7---5--- 6-----4- 5------- 8---x--- 9-----7- 6---9--- 7-------']];
+const IN={piano:[['triangle',1,1],['sine',2,.35],['sine',4,.1]],organ:[['triangle',1,.7],['square',1,.12],['sine',2,.3]],bell:[['sine',1,.9],['sine',4,.22]],brass:[['sawtooth',1,.3],['triangle',1,.5]],flute:[['sine',1,1],['triangle',2,.12]],koto:[['triangle',1,.9],['sawtooth',2,.12]]};
+const HOLD={organ:1,brass:1,flute:1};let bus,song=-1,race=false,slot=0,nxt=0,nz;
+const deg=(k,d)=>440*2**((k+12*Math.floor(d/7)+[0,2,4,5,7,9,11][(d%7+7)%7]-69)/12);
+function note(fr,t,d,ins,v){for(const[ty,m,a]of IN[ins]){const o=ac.createOscillator(),g=ac.createGain(),h=HOLD[ins],e=h?t+d+.12:t+Math.max(d,.5)+.5;o.type=ty;o.frequency.value=fr*m;g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v*a,t+(h?.05:.006));if(h)g.gain.setValueAtTime(v*a*.85,t+Math.max(.06,d-.04));g.gain.exponentialRampToValueAtTime(.0001,e);o.connect(g).connect(bus);o.start(t);o.stop(e+.02)}}
+function drum(k,t){const g=ac.createGain();g.connect(bus);if(k==='h'||k==='s'){if(!nz){nz=ac.createBuffer(1,ac.sampleRate*.2,ac.sampleRate);const a=nz.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1}const b=ac.createBufferSource(),q=ac.createBiquadFilter();b.buffer=nz;q.type='highpass';q.frequency.value=k==='h'?7000:1800;const l=k==='h'?.05:.14;g.gain.setValueAtTime(k==='h'?.1:.17,t);g.gain.exponentialRampToValueAtTime(.001,t+l);b.connect(q).connect(g);b.start(t);b.stop(t+.2)}
+  else{const o=ac.createOscillator(),l=k==='t'?.4:.16;o.frequency.setValueAtTime(k==='t'?105:130,t);o.frequency.exponentialRampToValueAtTime(48,t+l);g.gain.setValueAtTime(.55,t);g.gain.exponentialRampToValueAtTime(.001,t+l);o.connect(g);o.start(t);o.stop(t+l+.02)}}
+function play(){
+  const[,k,bpm,ins,sty,pr,me]=T[song],bars=me.split(' '),L=bars[0].length,e=30/(bpm*(race?1.1:1)),b=Math.floor(slot/L)%8,i=slot%L,pass=Math.floor(slot/L/8)%2,t=nxt,B=bars[b],c=B[i];
+  if(!'-.'.includes(c)){let n=1;while(B[i+n]==='-')n++;const d='klm1234567 89xyz'.replace(' ','').indexOf(c)-3;note(deg(k+12,d),t,e*n*.95,ins,.2);if(pass&&n>1)note(deg(k+24,d),t,e*n*.7,'bell',.05)}
+  const R=+pr[b]-1,q=R>3?R-7:R,C=[0,2,4].map(x=>q+x),ch=(d,v)=>C.forEach(x=>note(deg(k,x),t,d,'piano',v)),bass=(x,d,v)=>note(deg(k-12,x),t,d,'piano',v);
+  if(sty==='a'){if(i===0)bass(q,e*7,.2);note(deg(k,[q,q+4,q+7,q+4,q+9,q+4,q+7,q+4][i]),t,e*1.5,'piano',.09)}
+  if(sty==='p'){if(i===0){bass(q,e*7,.18);C.forEach(x=>note(deg(k,x),t,e*L*.95,'flute',.06))}if(i===4)ch(e*3,.05)}
+  if(sty==='b'){if(i%4===0)bass(i?q+4-7:q,e*1.5,.24);if(i%2===1&&i%4!==1||i%4===2)ch(e*.6,.055)}
+  if(sty==='w'){if(i===0)bass(q,e*2,.22);else if(i%2===0)ch(e,.06)}
+  if(sty==='t'){if(i%4===0)bass(q,e*2,.16);if(i%8===0||i===3||i===4)drum('t',t);if(i===6||i===7)drum('s',t)}
+  if(sty==='b'||race&&sty!=='t'){if(i===0||L===8&&i===4)drum('k',t);if(L===8?i%4===2:i%2===0&&i)drum(sty==='b'?'s':'h',t);if(race)drum('h',t)}
+  slot++;nxt+=e}
+function music(n,rc){
+  if(!ac)return;const on=S.bgm&&!paused&&!document.hidden;
+  if(n===song&&rc===race&&bus&&on)return;
+  if(bus){const o=bus;o.gain.setTargetAtTime(0,ac.currentTime,.06);setTimeout(()=>o.disconnect(),500);bus=null}
+  if(!on)return;
+  if(n!==song)slot=0;song=n;race=rc;bus=ac.createGain();bus.gain.value=.5;bus.connect(ac.destination);nxt=ac.currentTime+.12}
+const tuneNow=()=>music(S.c,st==='run'||st==='count'||st==='end');
+setInterval(()=>{if(bus&&ac.state==='running'){if(nxt<ac.currentTime-.5)nxt=ac.currentTime+.05;while(nxt<ac.currentTime+.4)play()}},90);
+// 학교 종소리(웨스트민스터 종, 전통 선율)
+const chime=()=>{if(S.mute||!ac)return;if(bus){bus.gain.setTargetAtTime(.12,ac.currentTime,.1);bus.gain.setTargetAtTime(.5,ac.currentTime+3.6,.4)}[659,523,587,392,0,392,587,659,523].forEach((f,i)=>f&&(beep(f,i*.42,1.5,'sine',.2),beep(f*2,i*.42,.9,'sine',.05)))};
+const firstTap=()=>{wake();tuneNow()};
+addEventListener('pointerup',firstTap,true);addEventListener('keydown',firstTap,true);
+
+// 상태
+const cv=$('cv');let x=cv.getContext('2d');
+let W=0,H=0,st='menu',paused=false,pos=0,lane=1,px=0,v=0,pal=P[0],gates=[],gi=0,combo=0,boost=0,slow=0,down=false,turbo=0,dash=false,mv=15,clock=0,time=0,sayT=0,missed=[],hits=0,total=0,pool=[],src=[],drill=false,far=0,tick=0,endT=0,rank=1,rv=[];
+const DR=[['#ffd02e','shiba','#d9843b'],['#33b0e0','cat','#59606e'],['#8ccf4d','rabbit','#fff6ee'],['#f27ba5','bear','#8d5b3d']];
+let ori=null,rot=false,land=false;
+const resize=()=>{if(document.activeElement===$('sid')&&matchMedia('(pointer:coarse)').matches)return;const d=Math.min(devicePixelRatio||1,2),nw=innerWidth,nh=innerHeight,nat=nw>nh,want=ori??nat,a=$('app').style;let l=0,t=0;W=nw;H=nh;rot=false;
+  if(want!==nat){if(matchMedia('(pointer:coarse)').matches){rot=true;W=nh;H=nw;l=nw}else{if(want)H=Math.min(nh,nw*9/16);else W=Math.min(nw,Math.max(360,nh*.58));l=(nw-W)/2;t=(nh-H)/2}}
+  a.width=W+'px';a.height=H+'px';a.left=l+'px';a.top=t+'px';a.transform=rot?'rotate(90deg)':'none';
+  land=W>H*1.1&&H<600;$('app').classList.toggle('land',land);$('app').classList.toggle('wide',!land&&W>=700);cv.width=W*d;cv.height=H*d;x.setTransform(d,0,0,d,0,0)};
+addEventListener('resize',resize);resize();
+const say=(t,s,big)=>{$('say').textContent=t;$('say').className=big?'big':'';sayT=s};
+function build(q){
+  const look=shuf([...LOOK.filter(s=>s.includes(q.k)).join('')]).map(k=>pool.find(p=>p.k===k)).filter(Boolean);
+  if(!q.w&&q.k.length>1)look.push(...shuf(pool.filter(p=>p!==q&&p.k[1]&&p.k[0]===q.k[0])));
+  if(q.w){const n=p=>(p.k.length===q.k.length?1.5:0)+[...new Set(p.k)].filter(c=>q.k.includes(c)).length+Math.random()*1.5;look.push(...pool.filter(p=>p!==q).map(p=>[n(p),p]).sort((a,b)=>b[0]-a[0]).slice(0,4).map(p=>p[1]))}
+  const o=[q];for(const c of[...(Math.random()<.65?look:[]),...shuf(pool)])if(o.length<3&&!o.some(p=>p.h===c.h||p.k===c.k))o.push(c);
+  return shuf(o)}
+function begin(only){
+  wake();drill=!!only;pool=poolOf();pal=P[C[S.c][2]];src=only||pool;
+  let q=[];const w=[...src].sort((a,b)=>(rec().bad[b.k]||0)-(rec().bad[a.k]||0)).filter(a=>rec().bad[a.k]);
+  if(!only)q=w.slice(0,4);
+  while(q.length<N)q.push(...shuf(src.filter(a=>q.length>=src.length||!q.includes(a))));
+  q=shuf(q.slice(0,N));for(let i=1;i<N;i++)if(q[i]===q[i-1]){const j=q.findIndex((a,n)=>a!==q[i]&&q[n-1]!==q[i]&&q[n+1]!==q[i]);if(j>=0)[q[i],q[j]]=[q[j],q[i]]}
+  gates=q.map((a,i)=>({q:a,o:build(a),z:(i+1)*GAP+20,done:0}));
+  total=N*GAP+75;pos=0;lane=1;px=0;v=0;gi=0;combo=0;boost=0;slow=0;down=false;turbo=0;dash=false;time=0;hits=0;missed=[];clock=3.6;tick=4;
+  rv=DR.filter((d,i)=>i!==S.ch).map((d,i)=>({d,p:[3,7,11][i],f:[.99,1.1,1.2][i],l:i,x:(i-1)*2.1,end:0}));
+  st='count';paused=false;$('menu').hidden=$('res').hidden=$('pz').hidden=true;$('hud').hidden=false;ask();tuneNow();$('cb').textContent='';
+  $('track').innerHTML=rv.map(r=>`<i style="background:${r.d[0]}"></i>`).join('')+`<i style="background:${DR[S.ch][0]}"></i>`}
+function ask(){const g=gates[gi],e=$('ask');e.hidden=!g;e.className=isW()?(g&&(S.m?g.q.k:g.q.h).length+g.q.r.length>8?'w l':'w'):'';if(g)e.innerHTML=S.m?`<b class="k">${g.q.k}</b>${g.q.w?`<span>${g.q.r}</span>`:''}`:`<b>${g.q.h}</b><span>${g.q.r}</span>`}
+function judge(g){
+  const c=g.o[lane];g.done=1;g.pick=lane;gi++;dash=false;
+  if(c===g.q){hits++;combo++;boost=1.1;slow=0;beep(660);beep(990,.08,.18);const back=down;if(down){down=false;turbo=1.6;beep(1320,.16,.25)}say((back?'속도 2배!  ':'')+`${g.q.k} ${g.q.h}${g.q.w?' '+g.q.r:''}${combo>1?`  ${combo}콤보`:''}`,.9);if(rec().bad[c.k])rec().bad[c.k]--}
+  else{combo=0;slow=1.3;down=true;turbo=0;boost=0;beep(150,0,.3,'sawtooth',.1);say(`정답은 ${g.q.k} ${g.q.h}${g.q.w?' '+g.q.r:''}`,1.5);missed.includes(g.q)||missed.push(g.q);rec().bad[g.q.k]=Math.min(3,(rec().bad[g.q.k]||0)+2)}
+  speak(g.q.k);save();ask()}
+function finish(){
+  st='end';endT=1.3;rank=1+rv.filter(r=>r.end).length;say('골인!',1.3);chime()}
+function result(){
+  st='res';tuneNow();$('hud').hidden=true;$('res').hidden=false;$('rt').textContent=rank===1?'1등!':rank+'등';
+  const id=S.c+'-'+S.m+'-'+S.v+(isW()?'-w':''),b=rec().best[id];let n='';
+  if(!drill){if(!b||time<b){rec().best[id]=time;n=b?' · 신기록':''}else n=` · 최고 ${b.toFixed(1)}초`}
+  save();$('rs').textContent=`학번 ${S.sid} · ${NAME[DR[S.ch][1]]}\n${N}문제 중 ${hits}개 정답 · ${time.toFixed(1)}초${n}`;
+  $('miss').className=isW()?'w':'';$('miss').innerHTML=missed.map(m=>`<div><span class="k${m.k[4]?' s':''}">${m.k}</span>${m.h} ${m.r}</div>`).join('');$('drill').hidden=!missed.length}
+function menu(){st='menu';paused=false;pal=P[C[S.c][2]];lane=1;$('menu').hidden=false;$('hud').hidden=$('res').hidden=$('pz').hidden=true;ui();tuneNow()}
+function step(d){
+  far+=d;
+  if(st==='menu'){mv+=(V[S.v]*(isW()?.85:1)-mv)*Math.min(1,d*5);pos+=d*mv;px+=(0-px)*d*4;return}
+  if(st==='res')return;
+  if(st==='count'){clock-=d;const n=Math.ceil(clock-.6);if(n!==tick&&n>0){tick=n;say(n,1,true);beep(440)}if(clock<=.6){st='run';say('출발!',.7,true);beep(880,0,.35)}}
+  if(sayT>0&&(sayT-=d)<=0)$('say').textContent='';
+  const B=V[S.v]*(isW()?.85:1);
+  if(st==='run'||st==='end'){
+    boost=Math.max(0,boost-d);slow=Math.max(0,slow-d);turbo=Math.max(0,turbo-d);
+    // 콤보마다 6%씩 계속 빨라지고, 틀린 다음 맞히면 잠시 2배
+    // 답을 고르면(dash) 도리이까지 1.8배로 돌진. 라이벌도 조금 따라붙어 경주가 이어진다
+    const T=slow?B*.5:B*(turbo?2:1+.06*combo+(boost?.22:0))*(dash?1.8:1);v+=(T-v)*Math.min(1,d*(turbo||dash||v>T?9:4));pos+=v*d;
+    const cb=$('cb'),k=T/B,hot=!slow&&(turbo||dash),tx=slow?'느려짐':k>1?`${combo>1?combo+'콤보  ':''}속도 ×${k.toFixed(1)}`:'';if(cb.textContent!==tx){cb.textContent=tx;cb.className=hot?'t':''}
+    for(const r of rv){r.p+=B*r.f*(dash&&!slow?1.75:1)*(1+.08*Math.sin(far*.7+r.f*40))*d;if(st==='run'&&!r.end&&r.p>=total)r.end=1}}
+  if(st==='run'){time+=d;const g=gates[gi];if(g&&pos>=g.z)judge(g);if(pos>=total)finish()}
+  if(st==='end'&&(endT-=d)<=0){result();return}
+  px+=((lane-1)*2.1-px)*Math.min(1,d*11);
+  for(const r of rv){if(Math.abs(r.p-pos)<12&&r.l===lane)r.l=(lane+1)%3;r.x+=((r.l-1)*2.1-r.x)*Math.min(1,d*5)}
+  const k=1+rv.filter(r=>r.end||r.p>pos).length;$('rank').innerHTML=`<b>${st==='end'?rank:k}</b>등`;
+  const t=$('track').children;rv.forEach((r,i)=>t[i].style.left=Math.min(100,r.p/total*100)+'%');t[3].style.left=Math.min(100,pos/total*100)+'%'}
+
+// 그리기
+let RW=300,hor,s0,f,cam,cu,cx,vh;
+const pr=(X,z)=>{const s=f/z,o=z-ZP;return[cx+(X-px*.25+cu*o*o)*s,hor+cam*s,s]};
+const poly=(c,p)=>{x.fillStyle=c;x.beginPath();for(let i=0;i<p.length;i+=2)x.lineTo(p[i],p[i+1]);x.fill()};
+const rr=(c,a,b,w,h,r)=>{x.fillStyle=c;x.beginPath();x.roundRect?x.roundRect(a,b,w,h,r):x.rect(a,b,w,h);x.fill()};
+const el=(c,a,b,w,h)=>{x.fillStyle=c;x.beginPath();x.ellipse(a,b,w,h||w,0,0,7);x.fill()};
+function sky(){
+  let g=x.createLinearGradient(0,0,0,hor);g.addColorStop(0,pal.a);g.addColorStop(1,pal.b);x.fillStyle=g;x.fillRect(0,0,W,hor+2);
+  const w=Math.min(W,vh*.9),sh=-cu*9000;
+  el(pal===P[3]?'#fff3cf':'#fff7e0',cx-w*.3+sh*.3,hor-w*.4,w*.075);
+  x.globalAlpha=.75;for(let i=0;i<4;i++){const a=((i*.31+far*.004)%1.2-.1)*W,b=hor-w*(.32+.12*(i%3));el('#fff',a,b,w*.09,w*.022);el('#fff',a+w*.05,b-w*.018,w*.05,w*.025)}x.globalAlpha=1;
+  const m=cx+w*.12+sh*.5,t=hor-w*.36;
+  x.fillStyle=pal.m;x.beginPath();x.moveTo(m-w*.52,hor);x.quadraticCurveTo(m-w*.17,hor-w*.1,m-w*.055,t);x.lineTo(m+w*.055,t);x.quadraticCurveTo(m+w*.17,hor-w*.1,m+w*.52,hor);x.fill();
+  poly('#fff',[m-w*.055,t,m+w*.055,t,m+w*.105,t+w*.12,m+w*.07,t+w*.1,m+w*.04,t+w*.15,m+w*.005,t+w*.105,m-w*.035,t+w*.145,m-w*.06,t+w*.1,m-w*.105,t+w*.12]);
+  x.fillStyle=pal.h;x.beginPath();x.moveTo(0,hor+2);for(let i=0;i<=W+20;i+=20)x.lineTo(i,hor-w*(.045+.025*Math.sin((i-sh*1.4)*.013)+.012*Math.sin((i-sh)*.034)));x.lineTo(W,hor+2);x.fill()}
+function road(){
+  x.fillStyle=pal.g;x.fillRect(0,hor,W,H-hor);const o=pos-ZP;
+  for(let k=Math.floor((o+170)/4);k*4+4>o+.3;k--){
+    const a=Math.max(.3,k*4-o),b=k*4+4-o,n=pr(0,a),m=pr(0,b),q=k&1;if(m[1]>H)continue;
+    if(q){x.fillStyle=pal.G;x.fillRect(0,m[1],W,n[1]-m[1]+1)}
+    const st=(c,l,r)=>poly(c,[n[0]+l*n[2],n[1]+.6,m[0]+l*m[2],m[1],m[0]+r*m[2],m[1],n[0]+r*n[2],n[1]+.6]);
+    st(q?'#e23d28':'#fffdf7',-3.6,3.6);st('#454b5e',-3.25,3.25);
+    if(q)for(const l of[-1.05,1.05])st('#f3efe2',l-.05,l+.05)}}
+function tree(k,z){
+  const L=k&1?1:-1,h=(k*7919)%97/97,p=pr(L*(5+h*5),z),u=p[2],X=p[0],Y=p[1];if(X<-u*4||X>W+u*4)return;
+  el('#17233f33',X,Y,u*1.3,u*.25);
+  if(k%5===0){rr('#59443a',X-u*.12,Y-u*1.7,u*.24,u*1.7,0);rr('#e23d28',X-u*.5,Y-u*2.9,u,u*1.3,u*.4);rr('#17233f',X-u*.3,Y-u*3,u*.6,u*.16,0);rr('#17233f',X-u*.3,Y-u*1.65,u*.6,u*.16,0);return}
+  rr('#6b4636',X-u*.17,Y-u*2,u*.34,u*2,0);const t=u*(1+h*.4);
+  el(pal.T,X,Y-u*2.7,t*1.35,t*1.05);el(pal.t,X-t*.45,Y-u*3,t*.95,t*.85);el(pal.t,X+t*.4,Y-u*3.4,t*.8,t*.75)}
+function gate(g){
+  const z=g.z-pos+ZP;if(z<2||z>GAP+ZP+45)return;
+  const p=pr(0,z),u=z<ZP?p[2]:s0*.33+p[2]*.67,X=z<ZP?p[0]:p[0],Y=p[1],i=gates.indexOf(g);if(i>gi)return;
+  x.globalAlpha=z<ZP?Math.max(0,(z-2)/3)*.9:Math.min(1,(GAP+ZP+22-z)/14+.0);if(x.globalAlpha<=0||z>GAP+ZP+22){x.globalAlpha=1;return}
+  const T=Y-u*4.7;
+  for(const s of[-1,1]){rr('#b82c1b',X+s*3.55*u-u*.22,T+u*.3,u*.44,u*4.4,0);rr('#e23d28',X+s*3.55*u-u*.22,T+u*.3,u*.27,u*4.4,0);rr('#17233f',X+s*3.55*u-u*.28,Y-u*.4,u*.56,u*.42,0)}
+  rr('#e23d28',X-u*3.75,T+u*.85,u*7.5,u*.32,0);
+  x.fillStyle='#e23d28';x.beginPath();x.moveTo(X-u*4.4,T-u*.25);x.quadraticCurveTo(X,T+u*.2,X+u*4.4,T-u*.25);x.lineTo(X+u*4.2,T+u*.42);x.quadraticCurveTo(X,T+u*.6,X-u*4.2,T+u*.42);x.fill();
+  x.fillStyle='#17233f';x.beginPath();x.moveTo(X-u*4.55,T-u*.5);x.quadraticCurveTo(X,T,X+u*4.55,T-u*.5);x.lineTo(X+u*4.4,T-u*.2);x.quadraticCurveTo(X,T+u*.25,X-u*4.4,T-u*.2);x.fill();
+  g.o.forEach((o,n)=>{const a=X+(n-1)*2.1*u,w=u*1.9,b=T+u*1.05,ok=g.done&&o===g.q,no=g.done&&!ok&&g.pick===n;
+    rr('#17233f',a-w/2,b,w,w,u*.25);rr(ok?'#ffd02e':no?'#f3a596':'#fffdf7',a-w/2+u*.07,b+u*.07,w-u*.14,w-u*.14,u*.2);
+    x.fillStyle='#17233f';x.textAlign='center';x.textBaseline='middle';const tx=S.m?o.h:o.k,two=tx.length>3,h=Math.ceil(tx.length/2),ct=h+('ゃゅょっ-'.includes(tx[h]||'　')?1:0),ln=two?[tx.slice(0,ct),tx.slice(ct)]:[tx],fs=u*Math.min(S.m?1.35:1.45,1.68/Math.max(...ln.map(q=>q.length)));x.font=S.m?`${fs}px ${HF}`:`900 ${fs}px ${KF}`;ln.forEach((q,j)=>x.fillText(q,a,b+w*(two?.29+.45*j:.52)))});
+  x.globalAlpha=1}
+function goal(){
+  const z=total-pos+ZP;if(z<2||z>130||st==='menu')return;const p=pr(0,z),u=p[2],T=p[1]-u*5;
+  for(const s of[-1,1])rr('#17233f',p[0]+s*3.6*u-u*.12,T,u*.24,u*5,0);
+  for(let i=0;i<18;i++)for(let j=0;j<3;j++)rr((i+j)&1?'#17233f':'#fffdf7',p[0]+(i*.4-3.6)*u,T+j*.4*u,u*.41,u*.41,0)}
+// 번호판에 적는 동물 이름(일본어 발음)
+const NAME={shiba:'이누',cat:'네코',rabbit:'우사기',bear:'쿠마'};
+function car(X,Y,u,[c,an,fur],t){
+  x.save();x.translate(X,Y);el('#17233f55',0,0,u*.95,u*.16);x.rotate(t);
+  const d='#17233f';rr(d,-u*.82,-u*.42,u*.34,u*.44,u*.1);rr(d,u*.48,-u*.42,u*.34,u*.44,u*.1);
+  // 운전사
+  const y=-u*1.42,r=u*.36;
+  if(an==='rabbit'){rr(fur,-r*.75,y-r*2.4,r*.55,r*2.1,r*.3);rr(fur,r*.2,y-r*2.4,r*.55,r*2.1,r*.3)}
+  else if(an==='bear'){el(fur,-r*.75,y-r*.7,r*.38);el(fur,r*.75,y-r*.7,r*.38)}
+  else for(const s of[-1,1])poly(fur,[s*r*.98,y-r*.1,s*r*.85,y-r*1.45,s*r*.12,y-r*.8]);
+  rr(fur,-u*.3,y,u*.6,u*.6,u*.2);el(fur,0,y,r*1.05,r);
+  if(an==='shiba'){for(const s of[-1,1])poly('#8f4a1d',[s*r*.82,y-r*.45,s*r*.78,y-r*1.15,s*r*.38,y-r*.75]);rr('#e23d28',-u*.34,y+r*.72,u*.68,u*.16,u*.08)}
+  // 차체
+  rr(c,-u*.86,-u*1.02,u*1.72,u*.84,u*.3);x.globalAlpha=.16;rr(d,-u*.86,-u*.52,u*1.72,u*.34,u*.17);x.globalAlpha=.45;rr('#fff',-u*.66,-u*.97,u*1.32,u*.09,u*.04);x.globalAlpha=1;
+  for(const s of[-1,1]){el('#fff',s*u*.62,-u*.66,u*.16);el('#e23d28',s*u*.62,-u*.66,u*.12)}
+  rr(d,-u*.45,-u*.79,u*.9,u*.38,u*.07);rr('#fff',-u*.42,-u*.76,u*.84,u*.32,u*.05);x.fillStyle=d;x.textAlign='center';x.textBaseline='middle';x.font=`${u*.27}px ${HF}`;x.fillText(NAME[an],0,-u*.59);rr('#c9ccd3',-u*.9,-u*.3,u*1.8,u*.12,u*.06);
+  x.restore()}
+function draw(){
+  $('app').classList.toggle('play',st==='run'||st==='count');const M=st==='menu',rl=M?$('rail').offsetWidth:0;vh=M?Math.max(170,$('start').offsetTop):H;
+  cx=(W-rl)/2;RW=M?Math.min(W-rl,vh*.8):land?Math.min(W,vh*1.1):Math.min(W,vh*.8);
+  hor=vh*(st==='menu'?.62:.46);s0=RW*.92/6.6;f=s0*ZP;cam=(vh*(st==='menu'?.97:.86)-hor)/s0;
+  cu=.0045*Math.sin(pos*.009)*Math.min(1,pos/150);
+  sky();road();const o=pos-ZP,items=[];
+  for(let k=Math.floor((o+125)/7);k*7>o+1.5;k--)items.push([k*7-o,()=>tree(k,k*7-o)]);
+  if(st!=='menu'){for(const g of gates)if(g.z-o>1.5)items.push([g.z-o,()=>gate(g)]);items.push([total-o,goal]);
+    for(const r of rv){const z=r.p-o;if(z>2.2&&z<120)items.push([z,()=>{const p=pr(r.x,z);if(p[1]<H+p[2]*2)car(p[0],p[1],p[2],r.d,0)}])}}
+  items.push([ZP,()=>{const p=pr(px,ZP),w=slow&&!calm?Math.sin(far*28)*.13*slow:0,t=((lane-1)*2.1-px)*.07+w,b=calm?0:Math.sin(far*22)*s0*.015;
+    if((boost||turbo||dash)&&st!=='menu')for(const s of[-1,1])poly('#ffd02e',[p[0]+s*s0*.5-s0*.15,p[1]-s0*.2,p[0]+s*s0*.5+s0*.15,p[1]-s0*.2,p[0]+s*s0*.5,p[1]+s0*((turbo||dash?.7:.35)+.2*Math.random())]);
+    car(p[0],p[1]+b,s0*(st==='menu'?1.25:1),DR[S.ch],t)}]);
+  items.sort((a,b)=>b[0]-a[0]).forEach(i=>i[1]());
+  if((boost||turbo||dash)&&!calm&&st==='run'){x.strokeStyle='#ffffff99';x.lineWidth=3;x.beginPath();for(let i=0;i<10;i++){const a=Math.random()*6.3,r=W*.5+Math.random()*W*.2;x.moveTo(cx+Math.cos(a)*r,hor+Math.sin(a)*r);x.lineTo(cx+Math.cos(a)*r*1.25,hor+Math.sin(a)*r*1.25)}x.stroke()}}
+let last=0;
+const loop=t=>{const d=Math.min(.05,(t-last)/1000||0);last=t;if(!paused){if(!(calm&&st==='menu'))step(d);draw()}requestAnimationFrame(loop)};
+
+// 메뉴와 조작
+// 오른쪽 세로 메뉴: 누르면 서랍이 왼쪽으로 펼쳐진다
+const RL=[['courses','코스',()=>C[S.c][0]],['kind','연습',()=>isW()?'단어':'글자'],['mode','문제',()=>S.m?'글자 보기':'발음 보기'],['speed','속도',()=>['느긋하게','보통','빠르게'][S.v]],['letters',()=>isW()?'단어표':'글자표',()=>poolOf().length+'개']];
+let openId='',ft;
+$('rail').innerHTML=RL.map(q=>`<button id="r-${q[0]}" aria-controls="drawer" aria-expanded="false"></button>`).join('');
+const railText=()=>RL.forEach(([id,n,v])=>{$('r-'+id).innerHTML=`${typeof n==='string'?n:n()}<small>${v()}</small>`});
+const show=id=>{openId=id;RL.forEach(([q])=>{$('r-'+q).setAttribute('aria-expanded',q===id);if(id)$(q).hidden=q!==id})};
+const fold=back=>{if(!openId)return;const o=openId;show('');$('drawer').classList.remove('open','fan');if(back&&st==='menu')$('r-'+o).focus({preventScroll:true})};
+RL.forEach(([id])=>{$('r-'+id).onclick=()=>{
+  if(openId===id){fold();return}
+  show(id);const d=$('drawer');d.classList.toggle('slim',id==='speed');d.scrollTop=0;d.classList.remove('fan');void d.offsetWidth;[...$(id).children].forEach((b,i)=>b.style.setProperty('--n',Math.min(i,16)));
+  d.classList.add('open','fan');clearTimeout(ft);ft=setTimeout(()=>d.classList.remove('fan'),900);
+  if(ac)for(let i=0;i<7;i++)beep(700+i*110,i*.03,.035,'square',.035)}});
+const seg=(id,key,a)=>{$(id).innerHTML=a.map((n,i)=>`<button id="${id}${i}" aria-pressed="${S[key]===i}">${n}</button>`).join('');a.forEach((n,i)=>$(id+i).onclick=()=>{S[key]=i;save();ui();tuneNow();if(key==='v')$(id+i).focus({preventScroll:true});else setTimeout(()=>fold(true),170)})};
+function ui(){
+  railText();
+  seg('courses','c',C.map((c,i)=>`${c[0]}<small>♪ ${T[i][0]}</small>`));$('courses').append($('courses7'));seg('kind','w',['글자','단어']);if(C[S.c][3]){$('kind0').disabled=true;$('kind0').setAttribute('aria-pressed',false);$('kind1').setAttribute('aria-pressed',true)}seg('mode','m',isW()?['발음 보고 단어 찾기','단어 보고 발음 찾기']:['발음 보고 글자 찾기','글자 보고 발음 찾기']);seg('speed','v',['느긋하게','보통','빠르게']);pal=P[C[S.c][2]];
+  $('letters').className=isW()?'w':C[S.c][1].some(l=>l.k[1])?'y':'';$('letters').innerHTML=poolOf().map((l,i)=>`<button data-i="${i}" aria-label="${l.k} ${l.h}"><span class="k${l.k[4]?' s':''}">${l.k}</span>${l.h}${l.w?`<br>${l.r}`:''}</button>`).join('');
+  $('tune').textContent='♪ '+T[S.c][0];
+  $('bgm').innerHTML=`<svg viewBox="0 0 24 24"><path d="M9 18V6l10-2v11"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="15" r="2.5"/>${S.bgm?'':'<path d="M3 3l18 18"/>'}</svg>`;$('bgm').setAttribute('aria-pressed',S.bgm);
+  $('mute').innerHTML=`<svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10z"/><path d="${S.mute?'M17 9l5 6M22 9l-5 6':'M17 9q2.5 3 0 6M20 6q5 6 0 12'}"/></svg>`}
+$('letters').onclick=e=>{const b=e.target.closest('button');if(b)speak(poolOf()[b.dataset.i].k)};
+// 출발 준비: 학번과 캐릭터
+const KO={shiba:'강아지',cat:'고양이',rabbit:'토끼',bear:'곰'};let plan=null;
+$('who').innerHTML=DR.map((d,i)=>`<button type="button" id="who${i}"><canvas width="176" height="176"></canvas>${NAME[d[1]]}<small>${KO[d[1]]}</small></button>`).join('');
+const pick=()=>DR.forEach((d,i)=>{const b=$('who'+i),c=b.querySelector('canvas'),o=x;b.setAttribute('aria-pressed',i===S.ch);x=c.getContext('2d');x.clearRect(0,0,176,176);car(88,164,66,d,0);x=o;b.onclick=()=>{S.ch=i;save();pick()}});
+const entry=only=>{fold();plan=only;$('sid').value=S.sid;$('serr').hidden=true;$('sid').removeAttribute('aria-invalid');$('en').hidden=false;pick();if(!S.sid)$('sid').focus()};
+$('sid').oninput=()=>{const v=$('sid').value.replace(/[^0-9A-Za-z-]/g,'');if(v!==$('sid').value)$('sid').value=v;S.sid=v;save();if(v){$('serr').hidden=true;$('sid').removeAttribute('aria-invalid')}};
+$('sid').onblur=()=>setTimeout(resize,250);
+$('enf').onsubmit=e=>{e.preventDefault();if(!S.sid){$('serr').hidden=false;$('sid').setAttribute('aria-invalid',true);$('sid').focus();return}$('sid').blur();$('en').hidden=true;begin(plan)};
+$('enx').onclick=()=>{$('en').hidden=true};
+$('start').onclick=()=>entry(null);$('again').onclick=()=>entry(drill?src:null);$('drill').onclick=()=>entry([...missed]);$('home').onclick=$('quit').onclick=menu;
+$('mute').onclick=()=>{S.mute=!S.mute;save();ui()};
+$('bgm').onclick=()=>{S.bgm=!S.bgm;save();ui();tuneNow()};
+let tt;const toast=m=>{$('toast').textContent=m;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,3200)};
+const D=document,isF=()=>D.fullscreenElement||D.webkitFullscreenElement;
+const fic=()=>$('full').innerHTML=`<svg viewBox="0 0 24 24"><path d="${isF()?'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5':'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'}"/></svg>`;fic();
+for(const n of['fullscreenchange','webkitfullscreenchange'])D.addEventListener(n,()=>{fic();resize()});
+$('full').onclick=async()=>{try{const e=D.documentElement;if(isF())await(D.exitFullscreen||D.webkitExitFullscreen).call(D);else{const q=e.requestFullscreen||e.webkitRequestFullscreen;if(!q)throw 0;await q.call(e)}}catch(_){toast('여기서는 전체화면을 쓸 수 없어요. 크롬 같은 브라우저에서 열어 보세요.')}};
+$('ori').onclick=()=>{ori=!(W>H);resize()};
+$('mail').onclick=()=>{$('ct').hidden=false};$('ctx').onclick=()=>{$('ct').hidden=true};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText('bizmail3333@gmail.com');toast('주소를 복사했어요')}catch(_){toast('주소를 길게 눌러 복사해 주세요')}};
+const pause=on=>{if(st!=='run'&&st!=='count')return;paused=on;$('pz').hidden=!on;tuneNow();if(on)$('resume').focus()};
+$('pause').onclick=()=>pause(true);$('resume').onclick=()=>pause(false);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause(true);tuneNow()});
+const go=()=>{if(st==='run'&&!paused&&gates[gi]&&!dash){dash=true;beep(520,0,.09);beep(780,.05,.12)}};
+const steer=e=>{if(st==='run'||st==='count')lane=Math.max(0,Math.min(2,Math.floor(((rot?e.clientY:e.clientX-$('app').offsetLeft)-(W-RW)/2)/RW*3)))};
+cv.addEventListener('pointerdown',e=>{fold();steer(e);go()});cv.addEventListener('pointermove',e=>{if(e.buttons)steer(e)});
+addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&openId){fold(true);return}
+  if(e.key==='Escape'||e.key==='p'){pause(!paused);return}
+  if(paused||(st!=='run'&&st!=='count'))return;
+  if(e.key==='ArrowLeft'||e.key==='a')lane=Math.max(0,lane-1);else if(e.key==='ArrowRight'||e.key==='d')lane=Math.min(2,lane+1);else if('123'.includes(e.key))lane=e.key-1;else if(e.key!=='ArrowUp'&&e.key!==' ')return;go();e.preventDefault()});
+try{document.fonts.load('900 40px "Zen Maru Gothic"',[...BASE,...DK,...YO].map(a=>a.k).join(''));document.fonts.load('40px Jua',[...BASE,...DK,...YO].map(a=>a.h).join('')+'이누네코우사기쿠마')}catch(e){}
+menu();requestAnimationFrame(loop);
+}
+</script></body></html>
